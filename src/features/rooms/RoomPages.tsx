@@ -107,7 +107,7 @@ export function CreateRoomPage() {
   }
 
   if (authLoading) return <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section>
-  if (!session) return <section className="subpage page-width"><AuthPrompt title="Host your room" description="Sign in to set up a private auction for your crew." returnTo={routeToSignIn(location.pathname, location.search)} /></section>
+  if (!session || session.user.is_anonymous) return <section className="subpage page-width"><AuthPrompt title="Host your room" description="Room owners use a Google or email account. Your friends can join as guests without signing in." returnTo={routeToSignIn(location.pathname, location.search)} /></section>
 
   const teamRangeError = teamsCount < 2 || teamsCount > 10
   const purseRangeError = purseCrore < 1 || purseCrore > 10000
@@ -156,13 +156,17 @@ export function CreateRoomPage() {
 }
 
 export function JoinRoomPage() {
-  const { session, loading: authLoading } = useAuth()
-  const location = useLocation()
+  const { session, profile, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [code, setCode] = useState(searchParams.get('code') ?? '')
+  const [displayName, setDisplayName] = useState('')
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!displayName && profile?.display_name) setDisplayName(profile.display_name)
+  }, [displayName, profile?.display_name])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -170,7 +174,7 @@ export function JoinRoomPage() {
     setWorking(true)
     setError(null)
     try {
-      const joined = await joinRoom(code)
+      const joined = await joinRoom(code, displayName)
       navigate(`/room/${joined.room_code}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'You couldn’t join this room. Check the invite and try again.')
@@ -179,18 +183,19 @@ export function JoinRoomPage() {
     }
   }
 
-  if (authLoading) return <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section>
-  if (!session) return <section className="subpage page-width"><AuthPrompt title="Join your crew" description="Sign in first, then enter the invite code from your host." returnTo={routeToSignIn(location.pathname, location.search)} /></section>
+  if (authLoading) return <section className="subpage page-width"><p className="loading-copy">Preparing your room…</p></section>
 
   return <section className="room-wizard page-width join-room-page">
-    <div className="room-page-heading"><div><div className="eyebrow"><span className="eyebrow-dot" /> ROOM INVITATION</div><h1>Your seat is waiting<span>.</span></h1><p>Enter the code your host shared. You must be signed in to join a private room.</p></div><Link className="room-back-link" to="/dashboard">← Your clubhouse</Link></div>
+    <div className="room-page-heading"><div><div className="eyebrow"><span className="eyebrow-dot" /> ROOM INVITATION</div><h1>Your seat is waiting<span>.</span></h1><p>Enter your name and your host’s room code. Guests can join without Google or email sign-in.</p></div><Link className="room-back-link" to="/">← Back to CricGOAT</Link></div>
     <form className="join-room-card" onSubmit={(event) => void submit(event)}>
-      <span className="room-step-mark">CG</span><label className="field-label" htmlFor="room-code">ROOM CODE</label>
+      <span className="room-step-mark">CG</span><label className="field-label" htmlFor="guest-name">YOUR NAME</label>
+      <input id="guest-name" className="room-input guest-name-input" autoComplete="nickname" maxLength={30} minLength={2} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="e.g. Thushar" required />
+      <label className="field-label guest-code-label" htmlFor="room-code">ROOM CODE</label>
       <input id="room-code" className="room-code-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 14))} placeholder="CG-XXXXXXXXXX" required aria-describedby="room-code-help" />
       <small id="room-code-help" className="room-field-help">Dashes and spaces are ignored. Room codes are case-insensitive.</small>
       {error && <div className="room-inline-alert" role="alert">{error}</div>}
-      <button className="button button-lime button-large" disabled={working || code.replace(/[^A-Z0-9]/g, '').replace(/^CG/, '').length !== 10} type="submit">{working ? 'Checking invitation…' : 'Join private room'} <span aria-hidden="true">→</span></button>
-      <div className="room-privacy-line"><span>◈</span> Only authenticated members with an open invitation can join.</div>
+      <button className="button button-lime button-large" disabled={working || displayName.trim().length < 2 || displayName.trim().length > 30 || code.replace(/[^A-Z0-9]/g, '').replace(/^CG/, '').length !== 10} type="submit">{working ? 'Joining your room…' : 'Join private room'} <span aria-hidden="true">→</span></button>
+      <div className="room-privacy-line"><span>◈</span> No account required. Your guest seat stays on this device until you clear browser data.</div>
     </form>
   </section>
 }
@@ -234,7 +239,6 @@ export function RoomsDashboardPage() {
 
 export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
   const { session } = useAuth()
-  const location = useLocation()
   const navigate = useNavigate()
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -313,7 +317,7 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
     catch { setActionError('Copy was unavailable. Select the invite link and copy it manually.') }
   }
 
-  if (!session) return <section className="subpage page-width"><AuthPrompt title="This room is private" description="Sign in with the account you’ll use to manage your franchise." returnTo={routeToSignIn(location.pathname, location.search)} /></section>
+  if (!session) return <section className="subpage page-width"><div className="room-auth-prompt"><div className="eyebrow"><span className="eyebrow-dot" /> PRIVATE INVITATION</div><h1>Join your crew<span>.</span></h1><p>Enter your name and the host’s invitation code. No sign-in is needed.</p><Link className="button button-lime button-large" to={`/join?code=${encodeURIComponent(roomCode)}`}>Join with room code <span aria-hidden="true">→</span></Link></div></section>
   if (loading) return <section className="subpage page-width"><p className="loading-copy">Opening your room…</p></section>
   if (error || !snapshot) return <section className="subpage page-width"><div className="room-auth-prompt"><div className="eyebrow"><span className="eyebrow-dot" /> PRIVATE INVITATION</div><h1>Room unavailable<span>.</span></h1><p>{error ?? 'We could not open this room.'}</p><div className="room-action-row"><Link className="button button-lime" to={`/join?code=${encodeURIComponent(roomCode)}`}>Try the invitation again</Link><Link className="button button-outline" to="/dashboard">Go to clubhouse</Link></div></div></section>
 

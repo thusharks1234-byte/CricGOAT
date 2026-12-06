@@ -267,6 +267,7 @@ export type Database = {
       }
       room_members: {
         Row: {
+          display_name: string
           is_ready: boolean
           joined_at: string
           member_role: string
@@ -275,6 +276,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          display_name: string
           is_ready?: boolean
           joined_at?: string
           member_role?: string
@@ -282,6 +284,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          display_name?: string
           is_ready?: boolean
           joined_at?: string
           member_role?: string
@@ -411,7 +414,7 @@ export type Database = {
         Returns: Json
       }
       get_room_snapshot: { Args: { p_room_code: string }; Returns: Json }
-      join_room: { Args: { p_room_code: string }; Returns: Json }
+      join_room: { Args: { p_display_name: string; p_room_code: string }; Returns: Json }
       leave_room: { Args: { p_room_id: string }; Returns: undefined }
       list_my_rooms: { Args: Record<PropertyKey, never>; Returns: Json }
       release_franchise: { Args: { p_room_id: string }; Returns: undefined }

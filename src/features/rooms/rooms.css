@@ -48,6 +48,8 @@
 .join-room-card { width:min(560px,100%); margin:25px auto 0; padding:30px; border:1px solid #29393d; background:radial-gradient(ellipse at 50% 0%,#17271f,#10191e 68%); }
 .room-step-mark { width:42px; height:42px; margin-bottom:24px; display:grid; place-items:center; border:1px solid #667d4b; color:var(--lime); font:700 13px var(--display); }
 .join-room-card .field-label { margin-left:0; }
+.join-room-card .guest-name-input { width:100%; margin:0 0 20px; }
+.join-room-card .guest-code-label { margin-top:0; }
 .room-code-input { width:100%; min-height:68px; padding:0 14px; border:1px solid #394a4c; border-radius:0; background:#0a1115; color:var(--lime); text-align:center; font:600 clamp(20px,6vw,30px) var(--mono); letter-spacing:2px; }
 .room-code-input::placeholder { color:#566462; font-size:clamp(15px,4vw,21px); letter-spacing:1px; }
 .join-room-card .room-field-help { margin:10px 0 19px; }

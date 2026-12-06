@@ -6,7 +6,7 @@ import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
 export function AuthPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { session, loading } = useAuth()
+  const { session, loading, signOut } = useAuth()
   const requestedReturn = new URLSearchParams(location.search).get('returnTo')
   let redirectPath = '/dashboard'
   try {
@@ -63,6 +63,15 @@ export function AuthPage() {
 
   if (loading) return <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section>
 
+  if (session?.user.is_anonymous) {
+    return <section className="subpage page-width auth-page"><div className="auth-panel">
+      <div className="eyebrow"><span className="eyebrow-dot" /> GUEST PLAYER</div>
+      <h1>Playing as a<br /><span>guest.</span></h1>
+      <p className="auth-intro">You don’t need an account to join a room. Sign out of this guest seat to host an auction with Google or email.</p>
+      <button className="button button-lime button-large" type="button" onClick={() => void signOut()}>Continue to host sign-in <span>→</span></button>
+    </div></section>
+  }
+
   if (session) {
     return <section className="subpage page-width"><div className="auth-panel"><div className="eyebrow"><span className="eyebrow-dot" /> YOU’RE SIGNED IN</div><h1>Welcome back<span>.</span></h1><p>Head to your clubhouse to pick up where your crew left off.</p><button className="button button-lime button-large" type="button" onClick={() => navigate(redirectPath)}>Continue <span>→</span></button></div></section>
   }
@@ -70,7 +79,7 @@ export function AuthPage() {
   return <section className="subpage page-width auth-page"><div className="auth-panel">
     <div className="eyebrow"><span className="eyebrow-dot" /> YOUR CREW IS WAITING</div>
     <h1>Take your<br /><span>place.</span></h1>
-    <p className="auth-intro">Sign in to create a private auction or join your friends in the room.</p>
+    <p className="auth-intro">Sign in to host a private auction. Your friends can join with a room code and display name, without signing in.</p>
     {!isSupabaseConfigured && <div className="auth-message error" role="alert">Supabase is not configured. Add the project URL and publishable key to your local environment.</div>}
     {sent ? <div className="auth-message success" role="status"><strong>Check your inbox.</strong><span>We sent a secure sign-in link to <b>{email.trim()}</b>. Open it on this device to continue.</span><button type="button" className="text-button" onClick={() => setSent(false)}>Use a different email</button></div> : <>
       <button className="google-button" type="button" onClick={() => void signInWithGoogle()} disabled={!isSupabaseConfigured || working}><GoogleMark /> Continue with Google</button>

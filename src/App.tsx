@@ -37,6 +37,7 @@ function AppContent() {
   const location = useLocation()
   const routerNavigate = useNavigate()
   const { session, loading: authLoading, profile } = useAuth()
+  const isGuest = session?.user.is_anonymous === true
   const route = currentRoute(location.pathname)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -66,8 +67,8 @@ function AppContent() {
             {link('/dashboard', 'My rooms', 'nav-link')}
           </nav>
           <div className="nav-actions">
-            {session ? link('/profile', profile?.display_name ?? 'Account', 'signin-link') : link('/auth', 'Sign in', 'signin-link')}
-            {session ? link('/dashboard', <>My rooms <span aria-hidden="true">↗</span></>, 'button button-lime nav-cta') : link('/create', <>Create auction <span aria-hidden="true">↗</span></>, 'button button-lime nav-cta')}
+            {session && !isGuest ? link('/profile', profile?.display_name ?? 'Account', 'signin-link') : isGuest ? link('/auth?returnTo=%2Fcreate', 'Guest · switch account', 'signin-link') : link('/auth', 'Sign in', 'signin-link')}
+            {session && !isGuest ? link('/dashboard', <>My rooms <span aria-hidden="true">↗</span></>, 'button button-lime nav-cta') : isGuest ? link('/auth?returnTo=%2Fcreate', <>Host a room <span aria-hidden="true">↗</span></>, 'button button-lime nav-cta') : link('/create', <>Create auction <span aria-hidden="true">↗</span></>, 'button button-lime nav-cta')}
             <button className="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}><span /><span /><span /></button>
           </div>
         </div>

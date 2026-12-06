@@ -84,13 +84,16 @@ function readRoomStatus(value: unknown): RoomSummary['status'] {
 
 export function readRoomResult(value: Json | null): { id: string; room_code: string } {
   if (!isRecord(value)) throw new Error('The room could not be created. Please try again.')
-  if (typeof value.error === 'string') throw new Error(value.error)
+  if (typeof value.error === 'string') throw friendlyError(new Error(value.error))
   return { id: requireString(value.id, 'room ID'), room_code: requireString(value.room_code, 'room code') }
 }
 
 function friendlyError(error: unknown): Error {
   const message = error instanceof Error ? error.message : ''
   const code = isRecord(error) && typeof error.code === 'string' ? error.code : ''
+  if (message.includes('PERMANENT_ACCOUNT_REQUIRED')) return new Error('Sign in with Google or email to create and host a room.')
+  if (message.includes('INVALID_DISPLAY_NAME')) return new Error('Choose a display name between 2 and 30 characters.')
+  if (message.includes('ROOM_NOT_AVAILABLE')) return new Error('This invitation is invalid, locked, full, or no longer accepting players.')
   if (code === '42P01') return new Error('Room setup encountered a server validation issue. Refresh the page and try again.')
   if (code === '23514' && message.includes('rooms_room_code_check')) return new Error('A valid room invitation code could not be generated. Please try again.')
   if (message.includes('ROOM_NOT_AVAILABLE') || message.includes('ROOM_NOT_FOUND')) return new Error('We couldn’t find an open room for that code. Check it with your host and try again.')
@@ -139,9 +142,26 @@ export async function createRoom(input: {
   return readRoomResult(data)
 }
 
-export async function joinRoom(roomCode: string): Promise<{ id: string; room_code: string }> {
+export async function joinRoom(roomCode: string, displayName: string): Promise<{ id: string; room_code: string }> {
   const client = await getClient()
-  const { data, error } = await client.rpc('join_room', { p_room_code: roomCode })
+  const safeName = displayName.trim().replace(/\s+/g, ' ')
+  if (safeName.length < 2 || safeName.length > 30 || /[\u0000-\u001f\u007f]/.test(safeName)) {
+    throw new Error('Choose a display name between 2 and 30 characters.')
+  }
+  const { data: sessionResult, error: sessionError } = await client.auth.getSession()
+  if (sessionError) throw new Error('Your room session could not be restored. Refresh and try again.')
+  if (!sessionResult.session) {
+    const { error: guestError } = await client.auth.signInAnonymously({
+      options: { data: { display_name: safeName, full_name: safeName, name: safeName } },
+    })
+    if (guestError) {
+      if (/anonymous.*disabled|disabled.*anonymous/i.test(guestError.message)) {
+        throw new Error('Guest joining is not enabled for this project yet. Ask the host to enable anonymous sign-ins in Supabase Auth.')
+      }
+      throw new Error('A guest session could not be started. Please try again in a moment.')
+    }
+  }
+  const { data, error } = await client.rpc('join_room', { p_room_code: roomCode, p_display_name: safeName })
   if (error) throw friendlyError(error)
   return readRoomResult(data)
 }
