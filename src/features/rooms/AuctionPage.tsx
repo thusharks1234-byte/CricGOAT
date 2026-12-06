@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../auth/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
-import { formatAuctionFormat, formatPurse, getAuctionSnapshot, placeBid, settleExpiredLot, type AuctionSnapshot } from './roomService'
+import { formatAuctionFormat, formatPurse, getAuctionSnapshot, placeBid, setAuctionPaused, setAuctionTimer, settleExpiredLot, type AuctionSnapshot } from './roomService'
 import './auction.css'
 
 export function AuctionPage({ roomCode }: { roomCode: string }) {
@@ -13,6 +13,8 @@ export function AuctionPage({ roomCode }: { roomCode: string }) {
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
+  const [hostWorking, setHostWorking] = useState(false)
+  const [timerDraft, setTimerDraft] = useState<number | null>(null)
   const settlingLot = useRef<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -72,6 +74,27 @@ export function AuctionPage({ roomCode }: { roomCode: string }) {
     }
   }
 
+  async function controlAuction(action: 'pause' | 'resume' | 'timer', seconds?: number) {
+    if (!snapshot || hostWorking) return
+    setHostWorking(true)
+    setActionError(null)
+    try {
+      if (action === 'timer') {
+        if (seconds === undefined) return
+        await setAuctionTimer(roomCode, seconds)
+        setTimerDraft(null)
+      } else {
+        await setAuctionPaused(roomCode, action === 'pause')
+      }
+      await refresh()
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'The auction control could not be applied. Try again.')
+      await refresh()
+    } finally {
+      setHostWorking(false)
+    }
+  }
+
   const settleLot = useCallback(async (lotId: string): Promise<boolean> => {
     if (settlingLot.current === lotId) return true
     settlingLot.current = lotId
@@ -99,26 +122,37 @@ export function AuctionPage({ roomCode }: { roomCode: string }) {
 
   const lot = snapshot.current_lot
   const myTeam = snapshot.teams.find((team) => team.id === snapshot.your_team_id) ?? null
+  const isHost = snapshot.host_user_id === snapshot.current_user_id
+  const timerSeconds = Number(snapshot.settings.lot_timer_seconds ?? 20)
 
   return <section className="auction-page page-width">
     <div className="auction-topline"><Link className="room-back-link" to={`/room/${encodeURIComponent(snapshot.room_code)}`}>← Room lobby</Link><span className="eyebrow"><span className="eyebrow-dot" /> {formatAuctionFormat(snapshot.format).toUpperCase()} / LIVE AUCTION</span><span className="auction-room-code">{snapshot.room_code}</span></div>
     <header className="auction-heading"><div><h1>{snapshot.name}<span>.</span></h1><p>{snapshot.finished_lots} of {snapshot.total_lots} players auctioned · {snapshot.sold_lots} sold</p></div><span className={`lobby-room-status${snapshot.status === 'completed' ? '' : ' is-active'}`}>{snapshot.status === 'completed' ? 'AUCTION COMPLETE' : snapshot.status === 'paused' ? 'PAUSED' : 'LIVE'}</span></header>
 
+    {isHost && snapshot.status !== 'completed' && <section className="auction-admin-controls" aria-label="Host auction controls">
+      <div className="auction-admin-heading"><span className="eyebrow"><span className="eyebrow-dot" /> HOST CONTROLS</span><strong>Manage this auction</strong><small>Only you can pause the room or change its lot timer.</small></div>
+      <div className="auction-admin-actions">
+        <div className="auction-timer-setting"><label htmlFor="auction-timer-select">LOT TIMER</label><select id="auction-timer-select" value={timerDraft ?? timerSeconds} onChange={(event) => setTimerDraft(Number(event.target.value))} disabled={hostWorking}><option value={10}>10 seconds</option><option value={15}>15 seconds</option><option value={20}>20 seconds</option><option value={30}>30 seconds</option><option value={45}>45 seconds</option><option value={60}>60 seconds</option><option value={90}>90 seconds</option></select><button className="auction-apply-timer" type="button" disabled={hostWorking || (timerDraft ?? timerSeconds) === timerSeconds} onClick={() => void controlAuction('timer', timerDraft ?? timerSeconds)}>{hostWorking ? 'Saving…' : 'Apply timer'}</button></div>
+        <button className={`auction-pause-button${snapshot.status === 'paused' ? ' is-resume' : ''}`} type="button" disabled={hostWorking} onClick={() => void controlAuction(snapshot.status === 'paused' ? 'resume' : 'pause')}>{hostWorking ? 'Please wait…' : snapshot.status === 'paused' ? '▶ Resume auction' : 'Ⅱ Pause auction'}</button>
+      </div>
+    </section>}
+
+    {actionError && <div className="room-inline-alert auction-action-alert" role="alert">{actionError}</div>}
+
     {snapshot.status === 'completed' ? <section className="auction-complete-card"><span className="eyebrow"><span className="eyebrow-dot" /> FINAL WHISTLE</span><h2>The auction is complete<span>.</span></h2><p>{snapshot.sold_lots} players were sold across {snapshot.teams.filter((team) => team.manager_user_id).length} participating franchises.</p><div className="auction-team-grid">{snapshot.teams.filter((team) => team.manager_user_id).map((team) => <article className="auction-team-card" key={team.id}><span className="auction-team-mark">{team.short_name}</span><div><strong>{team.franchise_name}</strong><small>{team.manager_name} · {team.squad_count} players</small></div><b>{formatPurse(team.purse_remaining_lakh)}</b></article>)}</div><Link className="button button-lime" to={`/room/${encodeURIComponent(snapshot.room_code)}`}>Back to room <span aria-hidden="true">→</span></Link></section>
-      : snapshot.status === 'paused' ? <div className="auction-complete-card"><h2>Auction paused<span>.</span></h2><p>The host will resume the auction shortly.</p></div>
+      : snapshot.status === 'paused' ? <div className="auction-complete-card auction-paused-card"><span className="eyebrow"><span className="eyebrow-dot" /> HOST PAUSED THE ROOM</span><h2>Auction paused<span>.</span></h2><p>{isHost ? 'Resume when everyone is ready. The current player and remaining time are saved.' : 'The host paused the auction. Your current player and time are saved.'}</p>{lot && <div className="auction-paused-player"><span>{String(lot.sequence).padStart(3, '0')} / {snapshot.total_lots}</span><strong>{lot.player_name}</strong><small>Timer held at {snapshot.paused_remaining_seconds ?? 0} seconds</small></div>}</div>
         : !lot ? <div className="auction-complete-card"><span className="loading-mark" /><p>Loading the next lot…</p></div> : <div className="auction-layout">
+          <aside className="auction-scoreboard"><div className="auction-section-heading"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> AUCTION TEAMS</span><h2>Live standings</h2></div><span>{snapshot.teams.filter((team) => team.manager_user_id).length} online</span></div><ul>{snapshot.teams.filter((team) => team.manager_user_id).map((team) => <li key={team.id} className={team.id === myTeam?.id ? 'is-mine' : ''}><span className="auction-team-mark">{team.short_name}</span><span><strong>{team.short_name} · {team.manager_name}{team.id === myTeam?.id ? ' (you)' : ''}</strong><small>{team.squad_count} players · {team.overseas_count} overseas</small></span><b>{formatPurse(team.purse_remaining_lakh)}</b></li>)}</ul>{snapshot.teams.some((team) => !team.manager_user_id) && <p className="auction-vacant-note">{snapshot.teams.filter((team) => !team.manager_user_id).length} unclaimed franchise slots are staying vacant.</p>}<Link className="text-button auction-lobby-link" to={`/room/${encodeURIComponent(snapshot.room_code)}`}>Room lobby</Link></aside>
           <div className="auction-stage">
             <div className="auction-lot-card">
               <div className="auction-lot-top"><span className="eyebrow"><span className="eyebrow-dot" /> PLAYER {String(lot.sequence).padStart(3, '0')} / {snapshot.total_lots}</span><span className="auction-category">{lot.category ?? 'AUCTION POOL'}</span></div>
               <AuctionPlayerPortrait key={lot.id} imageUrl={lot.image_url} name={lot.player_name} country={lot.country} />
               <div className="auction-player-info"><span className="auction-player-role">{lot.role} <i /> {lot.country}</span><h2>{lot.player_name}<span>.</span></h2><span className="auction-base-price">BASE PRICE <strong>{formatPurse(lot.base_price_lakh)}</strong></span></div>
-              <AuctionLiveControls lot={lot} myTeam={myTeam} status={snapshot.status} maxSquadSize={Number(snapshot.settings.max_squad_size ?? 25)} timerSeconds={Number(snapshot.settings.lot_timer_seconds ?? 20)} working={working} onBid={(amount) => void submitBid(amount)} onExpire={settleLot} />
-              {actionError && <div className="room-inline-alert" role="alert">{actionError}</div>}
+              <AuctionLiveControls lot={lot} myTeam={myTeam} status={snapshot.status} maxSquadSize={Number(snapshot.settings.max_squad_size ?? 25)} timerSeconds={timerSeconds} working={working} onBid={(amount) => void submitBid(amount)} onExpire={settleLot} />
               <small className="auction-bid-help">Bids are checked and recorded by CricGOAT before they count.</small>
             </div>
-            <section className="auction-bid-feed"><div className="auction-section-heading"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> LIVE FEED</span><h2>Recent bids</h2></div><span>{lot.bids.length} bids</span></div>{lot.bids.length ? <ol>{lot.bids.map((bid) => <li key={bid.id}><span className="auction-team-mark">{bid.team_name}</span><span><strong>{bid.display_name}</strong><small>{new Date(bid.accepted_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small></span><b>{formatPurse(bid.amount_lakh)}</b></li>)}</ol> : <p className="auction-empty-feed">No bids yet. Make the opening bid.</p>}</section>
           </div>
-          <aside className="auction-scoreboard"><div className="auction-section-heading"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> FRANCHISES</span><h2>Live standings</h2></div><span>{snapshot.teams.filter((team) => team.manager_user_id).length} bidding</span></div><ul>{snapshot.teams.filter((team) => team.manager_user_id).map((team) => <li key={team.id} className={team.id === myTeam?.id ? 'is-mine' : ''}><span className="auction-team-mark">{team.short_name}</span><span><strong>{team.manager_name}{team.id === myTeam?.id ? ' (you)' : ''}</strong><small>{team.squad_count} players · {team.overseas_count} overseas</small></span><b>{formatPurse(team.purse_remaining_lakh)}</b></li>)}</ul>{snapshot.teams.some((team) => !team.manager_user_id) && <p className="auction-vacant-note">{snapshot.teams.filter((team) => !team.manager_user_id).length} unclaimed franchise slots are staying vacant for this auction.</p>}<Link className="text-button auction-lobby-link" to={`/room/${encodeURIComponent(snapshot.room_code)}`}>Return to the room</Link></aside>
+          <section className="auction-bid-feed"><div className="auction-section-heading"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> LIVE ACTIVITY</span><h2>Recent bids</h2></div><span>{lot.bids.length} bids</span></div>{lot.bids.length ? <ol>{lot.bids.map((bid) => <li key={bid.id}><span className="auction-team-mark">{bid.team_name}</span><span><strong>{bid.display_name}</strong><small>{new Date(bid.accepted_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</small></span><b>{formatPurse(bid.amount_lakh)}</b></li>)}</ol> : <p className="auction-empty-feed">No bids yet. Make the opening bid.</p>}</section>
         </div>}
   </section>
 }

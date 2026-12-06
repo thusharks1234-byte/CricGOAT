@@ -436,6 +436,8 @@ export type Database = {
         Returns: undefined
       }
       settle_expired_lot: { Args: { p_room_code: string }; Returns: Json }
+      set_auction_paused: { Args: { p_paused: boolean; p_room_code: string }; Returns: Json }
+      set_auction_timer: { Args: { p_room_code: string; p_seconds: number }; Returns: Json }
       start_auction: { Args: { p_room_id: string }; Returns: Json }
     }
     Enums: {

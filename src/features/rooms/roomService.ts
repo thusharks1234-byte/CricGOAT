@@ -107,6 +107,7 @@ export type AuctionSnapshot = {
   state_version: number
   host_user_id: string
   current_user_id: string
+  paused_remaining_seconds: number | null
   your_team_id: string | null
   total_lots: number
   finished_lots: number
@@ -151,6 +152,8 @@ function friendlyError(error: unknown): Error {
   if (message.includes('PERMANENT_ACCOUNT_REQUIRED')) return new Error('Sign in with Google or email to create and host a room.')
   if (message.includes('AUCTION_NOT_READY')) return new Error('At least two franchises must be claimed, and every joined manager must be ready before the host can start.')
   if (message.includes('AUCTION_HOST_ONLY')) return new Error('Only the room host can start this auction.')
+  if (message.includes('INVALID_AUCTION_TIMER')) return new Error('Choose an auction timer between 10 and 90 seconds.')
+  if (message.includes('AUCTION_NOT_PAUSED')) return new Error('The auction is no longer paused. Refresh and try again.')
   if (message.includes('AUCTION_POOL_REQUIRED')) return new Error('This room has no published player pool for its auction format. Create a new room with an available pool.')
   if (message.includes('AUCTION_POOL_EMPTY')) return new Error('The selected player pool has no active players to auction.')
   if (message.includes('AUCTION_POOL_INVALID')) return new Error('The selected player pool contains incomplete player records. Ask the room host to choose another pool.')
@@ -321,6 +324,18 @@ export async function settleExpiredLot(roomCode: string): Promise<boolean> {
   const { data, error } = await client.rpc('settle_expired_lot', { p_room_code: roomCode })
   if (error) throw friendlyError(error)
   return isRecord(data) && data.settled === true
+}
+
+export async function setAuctionPaused(roomCode: string, paused: boolean): Promise<void> {
+  const client = await getClient()
+  const { error } = await client.rpc('set_auction_paused', { p_room_code: roomCode, p_paused: paused })
+  if (error) throw friendlyError(error)
+}
+
+export async function setAuctionTimer(roomCode: string, seconds: number): Promise<void> {
+  const client = await getClient()
+  const { error } = await client.rpc('set_auction_timer', { p_room_code: roomCode, p_seconds: seconds })
+  if (error) throw friendlyError(error)
 }
 
 export async function getMyRooms(): Promise<RoomSummary[]> {
