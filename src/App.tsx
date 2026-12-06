@@ -114,7 +114,7 @@ function AppContent() {
           : route.path === '/profile' ? authLoading ? <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section> : <ProfilePage key={profile?.id ?? 'profile'} />
           : route.path === '/create' ? <CreateRoomPage />
           : route.path === '/join' ? <JoinRoomPage />
-          : isRoomRoute ? <RoomLobbyPage />
+          : isRoomRoute ? <RoomLobbyPage roomCode={location.pathname.slice('/room/'.length)} />
           : <section className="subpage page-width"><div className="subpage-inner"><div className="eyebrow"><span className="eyebrow-dot" /> CRICGOAT CLUBHOUSE</div><h1>{route.title}<span>.</span></h1><p>{route.description}</p>{/^\/(room|auction)\//.test(route.path) && <div className="notice-card"><span className="notice-icon">◈</span><div><strong>{session ? 'The multiplayer room flow is next' : 'Room access requires sign-in'}</strong><p>{session ? 'Room creation and lobby features are being connected to Supabase.' : 'Sign in to join a room with an invitation code.'}</p></div>{!session && link('/auth', 'Sign in', 'button button-lime')}</div>}{link('/', '← Back to home', 'back-link')}</div></section>}
       </main>
 

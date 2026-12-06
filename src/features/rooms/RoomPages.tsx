@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../auth/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
@@ -232,8 +232,7 @@ export function RoomsDashboardPage() {
   </section>
 }
 
-export function RoomLobbyPage() {
-  const { roomCode = '' } = useParams()
+export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
   const { session } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
