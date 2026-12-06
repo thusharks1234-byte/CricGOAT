@@ -13,6 +13,7 @@ import {
   getRoomSnapshot,
   joinRoom,
   runRoomAction,
+  startAuction,
   type AuctionFormat,
   type PublishedPool,
   type RoomSnapshot,
@@ -249,6 +250,7 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
   const [connected, setConnected] = useState(false)
   const [copied, setCopied] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
+  const [startingAuction, setStartingAuction] = useState(false)
 
   const reload = useCallback(async () => {
     try { setSnapshot(await getRoomSnapshot(roomCode)); setError(null) }
@@ -297,12 +299,19 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
     }
   }, [roomCode, reload, retryKey, session])
 
+  useEffect(() => {
+    if (snapshot && ['live', 'paused', 'completed'].includes(snapshot.status)) {
+      navigate(`/auction/${encodeURIComponent(snapshot.room_code)}`, { replace: true })
+    }
+  }, [navigate, snapshot])
+
   const currentMember = useMemo(() => snapshot?.members.find((member) => member.user_id === snapshot.current_user_id) ?? null, [snapshot])
   const currentTeam = useMemo(() => snapshot?.teams.find((team) => team.manager_user_id === snapshot.current_user_id) ?? null, [snapshot])
   const isHost = Boolean(snapshot && snapshot.host_user_id === snapshot.current_user_id)
+  const claimedManagerCount = snapshot?.teams.filter((team) => team.manager_user_id).length ?? 0
   const readyManagers = snapshot?.teams.filter((team) => team.manager_user_id && snapshot.members.some((member) => member.user_id === team.manager_user_id && member.is_ready)).length ?? 0
-  const allSlotsClaimed = snapshot ? snapshot.teams.every((team) => team.manager_user_id !== null) : false
-  const allReady = snapshot ? allSlotsClaimed && readyManagers === snapshot.teams.length : false
+  const vacantSlots = (snapshot?.teams.length ?? 0) - claimedManagerCount
+  const allReady = claimedManagerCount >= 2 && readyManagers === claimedManagerCount
 
   async function perform(action: Parameters<typeof runRoomAction>[0], args: Record<string, string | boolean>, message: string) {
     setActionError(null)
@@ -315,6 +324,23 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
     if (!snapshot) return
     try { await navigator.clipboard.writeText(getAppUrl(`/join?code=${encodeURIComponent(snapshot.room_code)}`)); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
     catch { setActionError('Copy was unavailable. Select the invite link and copy it manually.') }
+  }
+
+  async function beginAuction() {
+    if (!snapshot || !allReady || startingAuction) return
+    const openSlots = snapshot.teams.length - claimedManagerCount
+    const details = openSlots > 0 ? ` ${openSlots} unclaimed franchise ${openSlots === 1 ? 'slot will' : 'slots will'} stay vacant.` : ''
+    if (!window.confirm(`Start this auction with ${claimedManagerCount} ready franchise ${claimedManagerCount === 1 ? 'manager' : 'managers'}?${details}`)) return
+    setStartingAuction(true)
+    setActionError(null)
+    try {
+      await startAuction(snapshot.id)
+      navigate(`/auction/${encodeURIComponent(snapshot.room_code)}`)
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'The auction could not be started. Refresh and try again.')
+    } finally {
+      setStartingAuction(false)
+    }
   }
 
   if (!session) return <section className="subpage page-width"><div className="room-auth-prompt"><div className="eyebrow"><span className="eyebrow-dot" /> PRIVATE INVITATION</div><h1>Join your crew<span>.</span></h1><p>Enter your name and the host’s invitation code. No sign-in is needed.</p><Link className="button button-lime button-large" to={`/join?code=${encodeURIComponent(roomCode)}`}>Join with room code <span aria-hidden="true">→</span></Link></div></section>
@@ -331,7 +357,7 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
     </div>
 
     {snapshot.status === 'cancelled' ? <div className="room-inline-alert" role="status">The host cancelled this room. You can return to your clubhouse.</div> : <>
-      <div className="lobby-invite-card"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> BRING YOUR CREW</span><strong>Your friends need an account and this invite to join.</strong><span className="invite-url">{inviteUrl}</span></div><button className="button button-lime" type="button" onClick={() => void copyInvite()}>{copied ? 'Invite copied ✓' : 'Copy invite link'} <span aria-hidden="true">↗</span></button></div>
+      <div className="lobby-invite-card"><div><span className="eyebrow muted"><span className="eyebrow-dot" /> BRING YOUR CREW</span><strong>Friends can join with this link and a display name. No account needed.</strong><span className="invite-url">{inviteUrl}</span></div><button className="button button-lime" type="button" onClick={() => void copyInvite()}>{copied ? 'Invite copied ✓' : 'Copy invite link'} <span aria-hidden="true">↗</span></button></div>
       <div className="lobby-columns">
         <section className="lobby-panel franchise-panel"><div className="lobby-panel-heading"><div><div className="eyebrow muted"><span className="eyebrow-dot" /> FRANCHISE DRAFT</div><h2>Pick your colours.</h2></div><span className="room-count">{snapshot.teams.filter((team) => team.manager_user_id).length} / {snapshot.teams.length} CLAIMED</span></div>
           <div className="franchise-grid">{snapshot.teams.map((team, index) => {
@@ -356,9 +382,9 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
             })}</ul>
             {currentMember && currentTeam && <button className={`button button-large lobby-ready-button${currentMember.is_ready ? ' is-ready' : ' button-lime'}`} type="button" onClick={() => void perform('set_ready', { p_room_id: snapshot.id, p_ready: !currentMember.is_ready }, currentMember.is_ready ? 'You are no longer ready.' : 'You are marked ready.')}>{currentMember.is_ready ? 'You’re ready ✓' : 'I’m ready'} <span aria-hidden="true">→</span></button>}
             {!currentTeam && <p className="lobby-hint">Claim a franchise to mark yourself ready.</p>}
-            <p className="ready-summary">{readyManagers} of {snapshot.teams.length} franchise managers ready</p>
+            <p className="ready-summary">{readyManagers} of {claimedManagerCount} joined franchise managers ready{vacantSlots ? ` · ${vacantSlots} open ${vacantSlots === 1 ? 'slot' : 'slots'}` : ''}</p>
           </section>
-          {isHost && <section className="lobby-panel host-panel"><div className="lobby-panel-heading"><div><div className="eyebrow muted"><span className="eyebrow-dot" /> HOST CONTROLS</div><h2>Room controls</h2></div></div><button className="lobby-control-row" type="button" disabled={snapshot.status !== 'waiting'} onClick={() => void perform('set_room_locked', { p_room_id: snapshot.id, p_locked: !snapshot.is_locked }, snapshot.is_locked ? 'New managers can join again.' : 'The room is locked to new managers.')}><span>{snapshot.is_locked ? 'Unlock invitations' : 'Lock invitations'}</span><i className={`toggle-track${snapshot.is_locked ? ' is-on' : ''}`}><b /></i></button><div className="lobby-control-help">{snapshot.is_locked ? 'Only current managers can enter while locked.' : 'Anyone with the invite code can join while there is room.'}</div><div className="host-ready-status"><span className={allReady ? 'status-check is-done' : 'status-check'}>{allReady ? '✓' : '·'}</span><span>{allReady ? 'Every franchise is claimed and ready.' : 'The auction can begin once all franchises are claimed and managers are ready.'}</span></div><p className="auction-phase-note">The synchronized auction controls are being added in the next build phase.</p><button className="text-button cancel-room-button" type="button" disabled={snapshot.status !== 'waiting'} onClick={() => { if (window.confirm('Cancel this waiting room? Your managers will lose access to it.')) void perform('cancel_room', { p_room_id: snapshot.id }, 'This room has been cancelled.') }}>Cancel waiting room</button></section>}
+          {isHost && <section className="lobby-panel host-panel"><div className="lobby-panel-heading"><div><div className="eyebrow muted"><span className="eyebrow-dot" /> HOST CONTROLS</div><h2>Room controls</h2></div></div><button className="lobby-control-row" type="button" disabled={snapshot.status !== 'waiting'} onClick={() => void perform('set_room_locked', { p_room_id: snapshot.id, p_locked: !snapshot.is_locked }, snapshot.is_locked ? 'New managers can join again.' : 'The room is locked to new managers.')}><span>{snapshot.is_locked ? 'Unlock invitations' : 'Lock invitations'}</span><i className={`toggle-track${snapshot.is_locked ? ' is-on' : ''}`}><b /></i></button><div className="lobby-control-help">{snapshot.is_locked ? 'Only current managers can enter while locked.' : 'Anyone with the invite code can join while there is room.'}</div><div className="host-ready-status"><span className={allReady ? 'status-check is-done' : 'status-check'}>{allReady ? '✓' : '·'}</span><span>{allReady ? `${readyManagers} managers are ready${vacantSlots ? `; ${vacantSlots} open franchise ${vacantSlots === 1 ? 'slot stays' : 'slots stay'} vacant.` : '.'}` : claimedManagerCount < 2 ? 'At least two managers must claim a franchise before the auction can start.' : 'Every joined franchise manager needs to mark ready before the host starts.'}</span></div><button className="button button-lime button-large start-auction-button" type="button" disabled={snapshot.status !== 'waiting' || !allReady || startingAuction} onClick={() => void beginAuction()}>{startingAuction ? 'Starting auction…' : 'Start auction'} <span aria-hidden="true">→</span></button><p className="start-auction-note">{vacantSlots ? `${vacantSlots} unclaimed ${vacantSlots === 1 ? 'franchise slot stays' : 'franchise slots stay'} out of this auction.` : 'Every configured franchise is ready to play.'}</p><button className="text-button cancel-room-button" type="button" disabled={snapshot.status !== 'waiting' || startingAuction} onClick={() => { if (window.confirm('Cancel this waiting room? Your managers will lose access to it.')) void perform('cancel_room', { p_room_id: snapshot.id }, 'This room has been cancelled.') }}>Cancel waiting room</button></section>}
           {!isHost && <section className="lobby-panel member-info-panel"><div className="eyebrow muted"><span className="eyebrow-dot" /> ROOM DETAILS</div><h2>Ready for auction night.</h2><p>Your franchise stays yours if you disconnect. Come back to this room link to rejoin your crew.</p><button type="button" className="text-button" onClick={() => { if (window.confirm('Leave this waiting room? Your franchise will become available again.')) void perform('leave_room', { p_room_id: snapshot.id }, 'You left this room.').then(() => navigate('/dashboard')) }}>Leave room</button></section>}
         </aside>
       </div>

@@ -413,10 +413,15 @@ export type Database = {
         Args: { p_format: string; p_name: string; p_settings?: Json }
         Returns: Json
       }
+      get_auction_snapshot: { Args: { p_room_code: string }; Returns: Json }
       get_room_snapshot: { Args: { p_room_code: string }; Returns: Json }
       join_room: { Args: { p_display_name: string; p_room_code: string }; Returns: Json }
       leave_room: { Args: { p_room_id: string }; Returns: undefined }
       list_my_rooms: { Args: Record<PropertyKey, never>; Returns: Json }
+      place_bid: {
+        Args: { p_amount_lakh: number; p_client_request_id: string; p_room_code: string }
+        Returns: Json
+      }
       release_franchise: { Args: { p_room_id: string }; Returns: undefined }
       remove_room_member: {
         Args: { p_ban?: boolean; p_room_id: string; p_user_id: string }
@@ -430,6 +435,8 @@ export type Database = {
         Args: { p_locked: boolean; p_room_id: string }
         Returns: undefined
       }
+      settle_expired_lot: { Args: { p_room_code: string }; Returns: Json }
+      start_auction: { Args: { p_room_id: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

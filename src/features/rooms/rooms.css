@@ -157,6 +157,9 @@
 .status-check { color:#c59b51; font:13px var(--mono); }
 .status-check.is-done { color:var(--lime); }
 .auction-phase-note { margin:10px 0 0; color:#77858a; font-size:8px; line-height:1.55; }
+.start-auction-button { width:100%; min-height:46px; margin-top:13px; }
+.start-auction-button:disabled { cursor:not-allowed; opacity:.48; }
+.start-auction-note { margin:8px 0 0; color:#879396; font-size:8px; line-height:1.5; text-align:center; }
 .cancel-room-button { margin-top:9px; padding:8px 0; color:#bd8074; font-size:9px; }
 .cancel-room-button:disabled { cursor:not-allowed; opacity:.45; }
 .member-info-panel p { margin:13px 0; color:#89979b; font-size:9px; line-height:1.65; }

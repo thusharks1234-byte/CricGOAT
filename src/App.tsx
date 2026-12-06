@@ -5,6 +5,7 @@ import { useAuth } from './auth/AuthContext'
 import { AuthPage, ProfilePage } from './auth/AuthPages'
 import { getAppUrl } from './lib/appUrl'
 import { CreateRoomPage, JoinRoomPage, RoomLobbyPage, RoomsDashboardPage } from './features/rooms/RoomPages'
+import { AuctionPage } from './features/rooms/AuctionPage'
 import './App.css'
 
 type Route = { path: string; title: string; description: string }
@@ -108,7 +109,7 @@ function AppContent() {
             <div className="solo-coming-soon"><span className="solo-icon">◎</span><div><span className="format-number">PLAY SOLO</span><strong>Solo vs AI</strong><small>Practice your auction strategy on your own.</small></div><span className="soon-pill">COMING SOON</span></div>
           </section>
 
-          <section className="join-band page-width"><div className="join-symbol"><span>↗</span></div><div className="join-text"><div className="eyebrow muted"><span className="eyebrow-dot" /> ALREADY HAVE A ROOM CODE?</div><h2>Your seat at the table<br /><em>is waiting.</em></h2></div><div className="join-callout">{link('/join', <>Join your room <span aria-hidden="true">→</span></>, 'button button-lime button-large')}<span>Private rooms · Sign-in required</span></div></section>
+          <section className="join-band page-width"><div className="join-symbol"><span>↗</span></div><div className="join-text"><div className="eyebrow muted"><span className="eyebrow-dot" /> ALREADY HAVE A ROOM CODE?</div><h2>Your seat at the table<br /><em>is waiting.</em></h2></div><div className="join-callout">{link('/join', <>Join your room <span aria-hidden="true">→</span></>, 'button button-lime button-large')}<span>Private rooms · No sign-in for guests</span></div></section>
 
           <section className="steps-section page-width"><div className="steps-heading"><div className="eyebrow muted"><span className="eyebrow-dot" /> FROM FIRST PICK TO LAST BID</div><h2>Three moves.<br /><em>One legendary night.</em></h2></div><div className="steps-list"><Step number="01" title="Create your room" text="Pick your format and set the ground rules. Your private room is ready in moments." /><Step number="02" title="Call your crew" text="Share a room code. Everyone picks a franchise and takes their place." /><Step number="03" title="Build your XI" text="Read the room, make your bids and bring home a squad to remember." /></div></section>
         </> : signInRoute ? <AuthPage />
@@ -117,6 +118,7 @@ function AppContent() {
           : route.path === '/create' ? <CreateRoomPage />
           : route.path === '/join' ? <JoinRoomPage />
           : isRoomRoute ? <RoomLobbyPage roomCode={location.pathname.slice('/room/'.length)} />
+          : /^\/auction\/[^/]+$/.test(location.pathname) ? <AuctionPage key={location.pathname} roomCode={location.pathname.slice('/auction/'.length)} />
           : <section className="subpage page-width"><div className="subpage-inner"><div className="eyebrow"><span className="eyebrow-dot" /> CRICGOAT CLUBHOUSE</div><h1>{route.title}<span>.</span></h1><p>{route.description}</p>{/^\/(room|auction)\//.test(route.path) && <div className="notice-card"><span className="notice-icon">◈</span><div><strong>{session ? 'The multiplayer room flow is next' : 'Room access requires sign-in'}</strong><p>{session ? 'Room creation and lobby features are being connected to Supabase.' : 'Sign in to join a room with an invitation code.'}</p></div>{!session && link('/auth', 'Sign in', 'button button-lime')}</div>}{link('/', '← Back to home', 'back-link')}</div></section>}
       </main>
 

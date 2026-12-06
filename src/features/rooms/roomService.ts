@@ -58,6 +58,63 @@ export type RoomSnapshot = {
   current_user_id: string
 }
 
+export type AuctionTeamSnapshot = {
+  id: string
+  short_name: string
+  franchise_name: string
+  manager_user_id: string | null
+  manager_name: string | null
+  purse_remaining_lakh: number
+  squad_count: number
+  overseas_count: number
+}
+
+export type AuctionBidSnapshot = {
+  id: string
+  amount_lakh: number
+  accepted_at: string
+  display_name: string
+  team_name: string
+}
+
+export type AuctionLotSnapshot = {
+  id: string
+  sequence: number
+  status: 'live'
+  player_id: string
+  player_name: string
+  country: string
+  role: string
+  image_url: string | null
+  category: string | null
+  base_price_lakh: number
+  current_price_lakh: number
+  leading_team_id: string | null
+  leading_team_name: string | null
+  started_at: string
+  ends_at: string
+  next_bid_lakh: number
+  bids: AuctionBidSnapshot[]
+}
+
+export type AuctionSnapshot = {
+  id: string
+  room_code: string
+  name: string
+  format: AuctionFormat
+  status: RoomSummary['status']
+  settings: Record<string, Json>
+  state_version: number
+  host_user_id: string
+  current_user_id: string
+  your_team_id: string | null
+  total_lots: number
+  finished_lots: number
+  sold_lots: number
+  teams: AuctionTeamSnapshot[]
+  current_lot: AuctionLotSnapshot | null
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -92,6 +149,22 @@ function friendlyError(error: unknown): Error {
   const message = error instanceof Error ? error.message : ''
   const code = isRecord(error) && typeof error.code === 'string' ? error.code : ''
   if (message.includes('PERMANENT_ACCOUNT_REQUIRED')) return new Error('Sign in with Google or email to create and host a room.')
+  if (message.includes('AUCTION_NOT_READY')) return new Error('At least two franchises must be claimed, and every joined manager must be ready before the host can start.')
+  if (message.includes('AUCTION_HOST_ONLY')) return new Error('Only the room host can start this auction.')
+  if (message.includes('AUCTION_POOL_REQUIRED')) return new Error('This room has no published player pool for its auction format. Create a new room with an available pool.')
+  if (message.includes('AUCTION_POOL_EMPTY')) return new Error('The selected player pool has no active players to auction.')
+  if (message.includes('AUCTION_POOL_INVALID')) return new Error('The selected player pool contains incomplete player records. Ask the room host to choose another pool.')
+  if (message.includes('AUCTION_ALREADY_INITIALIZED')) return new Error('This auction has already been initialized. Refresh the room to continue.')
+  if (message.includes('AUCTION_NOT_LIVE')) return new Error('This auction is not accepting bids right now.')
+  if (message.includes('BID_TOO_LATE')) return new Error('That bid arrived after the lot closed. The latest auction state is loading.')
+  if (message.includes('BID_AMOUNT_CHANGED')) return new Error('The bid changed while you were bidding. Review the updated price and try again.')
+  if (message.includes('TEAM_ALREADY_LEADING')) return new Error('Your franchise is already leading this lot.')
+  if (message.includes('FRANCHISE_REQUIRED')) return new Error('Claim a franchise in the room before bidding.')
+  if (message.includes('SQUAD_FULL')) return new Error('Your squad has reached the configured maximum size.')
+  if (message.includes('PURSE_RESERVE_REQUIRED')) return new Error('Keep enough purse available to complete your minimum squad.')
+  if (message.includes('OVERSEAS_LIMIT_REACHED')) return new Error('Your franchise has reached its overseas-player limit.')
+  if (message.includes('NO_LIVE_LOT')) return new Error('The next lot is loading. Refresh the auction in a moment.')
+  if (message.includes('BID_REQUEST_ID_REQUIRED')) return new Error('The bid could not be identified. Please try again.')
   if (message.includes('INVALID_DISPLAY_NAME')) return new Error('Choose a display name between 2 and 30 characters.')
   if (message.includes('ROOM_NOT_AVAILABLE')) return new Error('This invitation is invalid, locked, full, or no longer accepting players.')
   if (code === '42P01') return new Error('Room setup encountered a server validation issue. Refresh the page and try again.')
@@ -215,6 +288,39 @@ export async function getRoomSnapshot(roomCode: string): Promise<RoomSnapshot> {
     members,
     current_user_id: requireString(data.current_user_id, 'current manager ID'),
   }
+}
+
+export async function startAuction(roomId: string): Promise<void> {
+  const client = await getClient()
+  const { error } = await client.rpc('start_auction', { p_room_id: roomId })
+  if (error) throw friendlyError(error)
+}
+
+export async function getAuctionSnapshot(roomCode: string): Promise<AuctionSnapshot> {
+  const client = await getClient()
+  const { data, error } = await client.rpc('get_auction_snapshot', { p_room_code: roomCode })
+  if (error) throw friendlyError(error)
+  if (!isRecord(data) || typeof data.id !== 'string' || !Array.isArray(data.teams)) {
+    throw new Error('The auction information could not be read. Refresh and try again.')
+  }
+  return data as unknown as AuctionSnapshot
+}
+
+export async function placeBid(roomCode: string, amountLakh: number): Promise<void> {
+  const client = await getClient()
+  const { error } = await client.rpc('place_bid', {
+    p_room_code: roomCode,
+    p_amount_lakh: amountLakh,
+    p_client_request_id: crypto.randomUUID(),
+  })
+  if (error) throw friendlyError(error)
+}
+
+export async function settleExpiredLot(roomCode: string): Promise<boolean> {
+  const client = await getClient()
+  const { data, error } = await client.rpc('settle_expired_lot', { p_room_code: roomCode })
+  if (error) throw friendlyError(error)
+  return isRecord(data) && data.settled === true
 }
 
 export async function getMyRooms(): Promise<RoomSummary[]> {
