@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../auth/AuthContext'
 import { getSupabaseClient } from '../../lib/supabase'
+import { getAppUrl } from '../../lib/appUrl'
 import {
   createRoom,
   formatAuctionFormat,
@@ -217,7 +218,7 @@ export function RoomsDashboardPage() {
 
   async function copyInvite(code: string) {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/join?code=${encodeURIComponent(code)}`)
+      await navigator.clipboard.writeText(getAppUrl(`/join?code=${encodeURIComponent(code)}`))
       setCopiedRoom(code)
       window.setTimeout(() => setCopiedRoom((current) => current === code ? null : current), 1800)
     } catch { setError('Copy was unavailable. Open the room and copy its invitation there.') }
@@ -313,7 +314,7 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
 
   async function copyInvite() {
     if (!snapshot) return
-    try { await navigator.clipboard.writeText(`${window.location.origin}/join?code=${encodeURIComponent(snapshot.room_code)}`); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
+    try { await navigator.clipboard.writeText(getAppUrl(`/join?code=${encodeURIComponent(snapshot.room_code)}`)); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
     catch { setActionError('Copy was unavailable. Select the invite link and copy it manually.') }
   }
 
@@ -323,7 +324,7 @@ export function RoomLobbyPage({ roomCode }: { roomCode: string }) {
 
   const membersById = new Map(snapshot.members.map((member) => [member.user_id, member]))
   const formatLabel = formatAuctionFormat(snapshot.format).toUpperCase()
-  const inviteUrl = `${window.location.origin}/join?code=${encodeURIComponent(snapshot.room_code)}`
+  const inviteUrl = getAppUrl(`/join?code=${encodeURIComponent(snapshot.room_code)}`)
 
   return <section className="lobby-page page-width">
     <div className="lobby-heading"><div><Link className="room-back-link" to="/dashboard">← Your clubhouse</Link><div className="lobby-title-line"><div><div className="eyebrow"><span className="eyebrow-dot" /> {formatLabel} / PRIVATE ROOM</div><h1>{snapshot.name}<span>.</span></h1></div><span className={`lobby-room-status${snapshot.status !== 'waiting' ? ' is-active' : ''}`}>{snapshot.status === 'waiting' ? 'WAITING ROOM' : snapshot.status.toUpperCase()}</span></div><div className="lobby-room-code"><span>ROOM CODE</span><strong>{snapshot.room_code}</strong><button type="button" onClick={() => void copyInvite()}>{copied ? 'COPIED ✓' : 'COPY INVITE'}</button></div></div>

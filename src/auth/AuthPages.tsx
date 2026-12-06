@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase'
+import { getAppUrl } from '../lib/appUrl'
 
 export function AuthPage() {
   const navigate = useNavigate()
@@ -32,7 +33,7 @@ export function AuthPage() {
       if (!client) throw new Error('Supabase is not configured')
       const { error: authError } = await client.auth.signInWithOtp({
         email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}${redirectPath}` },
+      options: { emailRedirectTo: getAppUrl(redirectPath) },
       })
       if (authError) throw authError
       setSent(true)
@@ -52,7 +53,7 @@ export function AuthPage() {
       if (!client) throw new Error('Supabase is not configured')
       const { error: authError } = await client.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}${redirectPath}` },
+        options: { redirectTo: getAppUrl(redirectPath) },
       })
       if (authError) throw authError
     } catch {
