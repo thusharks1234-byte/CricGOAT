@@ -12,6 +12,23 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  private: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      is_room_member: { Args: { p_room_id: string }; Returns: boolean }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       franchises: {
@@ -47,6 +64,7 @@ export type Database = {
       }
       player_pool_players: {
         Row: {
+          base_price_lakh: number
           category: string | null
           created_at: string
           order_hint: number | null
@@ -55,6 +73,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          base_price_lakh: number
           category?: string | null
           created_at?: string
           order_hint?: number | null
@@ -62,6 +81,7 @@ export type Database = {
           pool_id: string
         }
         Update: {
+          base_price_lakh?: number
           category?: string | null
           created_at?: string
           order_hint?: number | null
@@ -187,12 +207,226 @@ export type Database = {
         }
         Relationships: []
       }
+      room_bans: {
+        Row: {
+          banned_by: string
+          created_at: string
+          reason: string | null
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          banned_by: string
+          created_at?: string
+          reason?: string | null
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          banned_by?: string
+          created_at?: string
+          reason?: string | null
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_bans_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_join_attempts: {
+        Row: {
+          attempted_at: string
+          code_fingerprint: string
+          id: number
+          succeeded: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          code_fingerprint: string
+          id?: never
+          succeeded?: boolean
+          user_id: string
+        }
+        Update: {
+          attempted_at?: string
+          code_fingerprint?: string
+          id?: never
+          succeeded?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      room_members: {
+        Row: {
+          is_ready: boolean
+          joined_at: string
+          member_role: string
+          room_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          is_ready?: boolean
+          joined_at?: string
+          member_role?: string
+          room_id: string
+          user_id: string
+        }
+        Update: {
+          is_ready?: boolean
+          joined_at?: string
+          member_role?: string
+          room_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_members_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_teams: {
+        Row: {
+          created_at: string
+          franchise_id: string
+          id: string
+          manager_user_id: string | null
+          overseas_count: number
+          purse_initial_lakh: number
+          purse_remaining_lakh: number
+          room_id: string
+          spent_lakh: number
+          squad_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          franchise_id: string
+          id?: string
+          manager_user_id?: string | null
+          overseas_count?: number
+          purse_initial_lakh: number
+          purse_remaining_lakh: number
+          room_id: string
+          spent_lakh?: number
+          squad_count?: number
+        }
+        Update: {
+          created_at?: string
+          franchise_id?: string
+          id?: string
+          manager_user_id?: string | null
+          overseas_count?: number
+          purse_initial_lakh?: number
+          purse_remaining_lakh?: number
+          room_id?: string
+          spent_lakh?: number
+          squad_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_teams_franchise_id_fkey"
+            columns: ["franchise_id"]
+            isOneToOne: false
+            referencedRelation: "franchises"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_teams_room_id_fkey"
+            columns: ["room_id"]
+            isOneToOne: false
+            referencedRelation: "rooms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rooms: {
+        Row: {
+          created_at: string
+          format: string
+          host_user_id: string
+          id: string
+          is_locked: boolean
+          name: string
+          room_code: string
+          settings: NonNullable<Json>
+          state_version: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          format: string
+          host_user_id: string
+          id?: string
+          is_locked?: boolean
+          name: string
+          room_code: string
+          settings?: NonNullable<Json>
+          state_version?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          format?: string
+          host_user_id?: string
+          id?: string
+          is_locked?: boolean
+          name?: string
+          room_code?: string
+          settings?: NonNullable<Json>
+          state_version?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cancel_room: { Args: { p_room_id: string }; Returns: undefined }
+      claim_franchise: {
+        Args: { p_franchise_id: string; p_room_id: string }
+        Returns: Json
+      }
+      create_room: {
+        Args: { p_format: string; p_name: string; p_settings?: Json }
+        Returns: Json
+      }
+      get_room_snapshot: { Args: { p_room_code: string }; Returns: Json }
+      join_room: { Args: { p_room_code: string }; Returns: Json }
+      leave_room: { Args: { p_room_id: string }; Returns: undefined }
+      list_my_rooms: { Args: Record<PropertyKey, never>; Returns: Json }
+      release_franchise: { Args: { p_room_id: string }; Returns: undefined }
+      remove_room_member: {
+        Args: { p_ban?: boolean; p_room_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_ready: {
+        Args: { p_ready: boolean; p_room_id: string }
+        Returns: undefined
+      }
+      set_room_locked: {
+        Args: { p_locked: boolean; p_room_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
@@ -321,6 +555,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  private: {
+    Enums: {},
+  },
   public: {
     Enums: {},
   },

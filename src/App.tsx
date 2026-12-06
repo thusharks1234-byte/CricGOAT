@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { BrowserRouter, Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/AuthContext'
-import { AuthPage, DashboardPage, ProfilePage } from './auth/AuthPages'
+import { AuthPage, ProfilePage } from './auth/AuthPages'
+import { CreateRoomPage, JoinRoomPage, RoomLobbyPage, RoomsDashboardPage } from './features/rooms/RoomPages'
 import './App.css'
 
 type Route = { path: string; title: string; description: string }
@@ -52,9 +53,7 @@ function AppContent() {
 
   const landing = route.path === '/'
   const signInRoute = route.path === '/auth'
-  const selectedFormat = new URLSearchParams(location.search).get('format')
-  const formatName = selectedFormat === 'mini' ? 'Mini Auction' : selectedFormat === 'legends' ? 'Legends Auction' : 'Mega Auction'
-  const returnTo = `${location.pathname}${location.search}`
+  const isRoomRoute = /^\/room\/[^/]+$/.test(location.pathname)
 
   return (
     <div className="app-shell">
@@ -111,10 +110,11 @@ function AppContent() {
 
           <section className="steps-section page-width"><div className="steps-heading"><div className="eyebrow muted"><span className="eyebrow-dot" /> FROM FIRST PICK TO LAST BID</div><h2>Three moves.<br /><em>One legendary night.</em></h2></div><div className="steps-list"><Step number="01" title="Create your room" text="Pick your format and set the ground rules. Your private room is ready in moments." /><Step number="02" title="Call your crew" text="Share a room code. Everyone picks a franchise and takes their place." /><Step number="03" title="Build your XI" text="Read the room, make your bids and bring home a squad to remember." /></div></section>
         </> : signInRoute ? <AuthPage />
-          : route.path === '/dashboard' ? authLoading ? <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section> : session ? <DashboardPage /> : <section className="subpage page-width"><div className="auth-panel"><div className="eyebrow"><span className="eyebrow-dot" /> PRIVATE AUCTIONS</div><h1>Your clubhouse<span>.</span></h1><p>Sign in to see your rooms, host an auction, or join your friends.</p>{link('/auth', 'Sign in to continue →', 'button button-lime button-large')}</div></section>
+          : route.path === '/dashboard' ? authLoading ? <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section> : session ? <RoomsDashboardPage /> : <section className="subpage page-width"><div className="auth-panel"><div className="eyebrow"><span className="eyebrow-dot" /> PRIVATE AUCTIONS</div><h1>Your clubhouse<span>.</span></h1><p>Sign in to see your rooms, host an auction, or join your friends.</p>{link('/auth', 'Sign in to continue →', 'button button-lime button-large')}</div></section>
           : route.path === '/profile' ? authLoading ? <section className="subpage page-width"><p className="loading-copy">Restoring your sign-in…</p></section> : <ProfilePage key={profile?.id ?? 'profile'} />
-          : route.path === '/create' ? <section className="subpage page-width"><div className="subpage-inner"><div className="eyebrow"><span className="eyebrow-dot" /> AUCTION SETUP</div><h1>{formatName}<span>.</span></h1><p>Choose Mega, Mini or Legends, then configure your private room. The room setup wizard is the next multiplayer phase.</p><div className="notice-card"><span className="notice-icon">✦</span><div><strong>{session ? 'Your account is ready for the next step' : 'Sign in before setting up your room'}</strong><p>{session ? 'Room settings, franchise selection and invitations are being connected to Supabase.' : 'Your selected auction format is in this page address, so it’ll be ready when you continue.'}</p></div>{session ? link('/dashboard', 'Go to clubhouse', 'button button-lime') : link(`/auth?returnTo=${encodeURIComponent(returnTo)}`, 'Sign in to continue', 'button button-lime')}</div>{link('/', '← Back to home', 'back-link')}</div></section>
-          : route.path === '/join' ? <section className="subpage page-width"><div className="subpage-inner"><div className="eyebrow"><span className="eyebrow-dot" /> ROOM INVITATION</div><h1>Join your crew<span>.</span></h1><p>Room codes will be checked against the private room list when the multiplayer lobby phase is ready.</p><div className="notice-card"><span className="notice-icon">◈</span><div><strong>{session ? 'Room-code entry is the next step' : 'Sign in before joining a room'}</strong><p>{session ? 'Your account is ready. Room invitations and franchise claims are being connected next.' : 'Room codes only work for signed-in members; your email stays private.'}</p></div>{session ? link('/dashboard', 'Go to clubhouse', 'button button-lime') : link(`/auth?returnTo=${encodeURIComponent(returnTo)}`, 'Sign in to continue', 'button button-lime')}</div>{link('/', '← Back to home', 'back-link')}</div></section>
+          : route.path === '/create' ? <CreateRoomPage />
+          : route.path === '/join' ? <JoinRoomPage />
+          : isRoomRoute ? <RoomLobbyPage />
           : <section className="subpage page-width"><div className="subpage-inner"><div className="eyebrow"><span className="eyebrow-dot" /> CRICGOAT CLUBHOUSE</div><h1>{route.title}<span>.</span></h1><p>{route.description}</p>{/^\/(room|auction)\//.test(route.path) && <div className="notice-card"><span className="notice-icon">◈</span><div><strong>{session ? 'The multiplayer room flow is next' : 'Room access requires sign-in'}</strong><p>{session ? 'Room creation and lobby features are being connected to Supabase.' : 'Sign in to join a room with an invitation code.'}</p></div>{!session && link('/auth', 'Sign in', 'button button-lime')}</div>}{link('/', '← Back to home', 'back-link')}</div></section>}
       </main>
 
