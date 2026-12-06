@@ -1,0 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root { font-family:'DM Sans',Arial,sans-serif; color:#f4f6ef; background:#080d12; font-synthesis:none; text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; --ink:#080d12; --white:#f4f6ef; --lime:#b9f34a; --muted:#96a4aa; --line:#202b31; --display:'Space Grotesk','DM Sans',sans-serif; --mono:'DM Mono',monospace; }
+* { box-sizing:border-box; }
+html { min-width:320px; scroll-behavior:smooth; }
+body { margin:0; min-width:320px; min-height:100vh; }
+button,input { font:inherit; }
+button:focus-visible,a:focus-visible,input:focus-visible { outline:2px solid var(--lime); outline-offset:3px; }
+::selection { background:#b9f34a; color:#10170d; }
