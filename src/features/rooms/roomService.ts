@@ -90,6 +90,9 @@ export function readRoomResult(value: Json | null): { id: string; room_code: str
 
 function friendlyError(error: unknown): Error {
   const message = error instanceof Error ? error.message : ''
+  const code = isRecord(error) && typeof error.code === 'string' ? error.code : ''
+  if (code === '42P01') return new Error('Room setup encountered a server validation issue. Refresh the page and try again.')
+  if (code === '23514' && message.includes('rooms_room_code_check')) return new Error('A valid room invitation code could not be generated. Please try again.')
   if (message.includes('ROOM_NOT_AVAILABLE') || message.includes('ROOM_NOT_FOUND')) return new Error('We couldn’t find an open room for that code. Check it with your host and try again.')
   if (message.includes('JOIN_RATE_LIMITED')) return new Error('Too many room-code attempts. Wait a few minutes and try again.')
   if (message.includes('FRANCHISE_ALREADY_CLAIMED')) return new Error('That franchise has already been claimed. Choose an available one.')
