@@ -157,7 +157,7 @@ export function CreateRoomPage() {
 }
 
 export function JoinRoomPage() {
-  const { session, profile, loading: authLoading } = useAuth()
+  const { profile, loading: authLoading } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [code, setCode] = useState(searchParams.get('code') ?? '')
@@ -171,7 +171,6 @@ export function JoinRoomPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!session) return
     setWorking(true)
     setError(null)
     try {
